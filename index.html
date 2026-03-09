@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🏹 Bird Hunter Mobile</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+        html,body{
+            overflow:hidden;background:#000;font-family:'Arial',sans-serif;
+            user-select:none;-webkit-user-select:none;touch-action:none;
+            position:fixed;width:100%;height:100%
+        }
+        canvas{display:block;touch-action:none}
+
+        .screen{
+            position:absolute;top:0;left:0;width:100%;height:100%;
+            display:flex;flex-direction:column;justify-content:center;align-items:center;
+            z-index:100;color:white;padding:15px;text-align:center
+        }
+        #startScreen{
+            background:linear-gradient(180deg,rgba(20,80,160,0.95),rgba(10,40,80,0.98))
+        }
+        #gameOverScreen{
+            background:linear-gradient(180deg,rgba(40,20,20,0.95),rgba(20,10,10,0.98));
+            display:none
+        }
+        #pauseScreen{
+            background:rgba(0,0,0,0.85);display:none
+        }
+
+        h1{
+            font-size:clamp(28px,7vw,55px);color:#ffe066;
+            text-shadow:0 0 15px #ffaa00,0 3px 6px rgba(0,0,0,0.5);margin-bottom:5px
+        }
+        h2{font-size:clamp(12px,3vw,18px);color:#aaddff;font-weight:normal;margin-bottom:15px}
+
+        .btn{
+            padding:12px 35px;font-size:clamp(16px,4vw,24px);
+            background:linear-gradient(145deg,#ff8800,#cc5500);color:white;border:none;
+            border-radius:12px;cursor:pointer;text-transform:uppercase;letter-spacing:2px;
+            margin:6px;min-width:180px;box-shadow:0 4px 15px rgba(0,0,0,0.4);
+            -webkit-tap-highlight-color:transparent
+        }
+        .btn:active{transform:scale(0.93);filter:brightness(1.2)}
+        .btn.green{background:linear-gradient(145deg,#44aa44,#228822)}
+        .btn.blue{background:linear-gradient(145deg,#4488cc,#2266aa)}
+        .btn.red{background:linear-gradient(145deg,#cc4444,#aa2222)}
+
+        .info-box{
+            margin-top:12px;padding:12px;border:2px solid rgba(255,255,255,0.15);
+            border-radius:12px;background:rgba(0,0,0,0.3);max-width:340px;width:90%
+        }
+        .info-box p{font-size:clamp(11px,2.5vw,14px);margin:4px 0;color:#bbd}
+        .info-box span{color:#ffe066;font-weight:bold}
+
+        .birds-row{display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap}
+        .bird-chip{
+            padding:6px 10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);
+            border-radius:8px;text-align:center;color:white;font-size:11px
+        }
+        .bird-chip .bi{font-size:22px}
+
+        .score-big{font-size:clamp(28px,6vw,44px);color:#ffe066;margin:10px 0}
+        .stats-grid{
+            display:grid;grid-template-columns:1fr 1fr;gap:6px;
+            margin:12px 0;max-width:280px;width:90%
+        }
+        .stat-item{
+            background:rgba(255,255,255,0.08);padding:8px;border-radius:8px;
+            border:1px solid rgba(255,255,255,0.1)
+        }
+        .stat-item .sl{font-size:10px;color:#889}
+        .stat-item .sv{font-size:16px;color:#ffe066;font-weight:bold}
+
+        /* ===== MOBILE CONTROLS ===== */
+        #mobileControls{
+            position:absolute;bottom:0;left:0;width:100%;
+            pointer-events:none;z-index:50;display:none
+        }
+
+        .ctrl-btn{
+            position:absolute;
+            display:flex;align-items:center;justify-content:center;
+            border-radius:50%;pointer-events:auto;
+            font-weight:bold;text-align:center;
+            opacity:0.55;transition:opacity 0.15s,transform 0.15s;
+            z-index:55;flex-direction:column;line-height:1.2;
+            -webkit-tap-highlight-color:transparent
+        }
+        .ctrl-btn:active,.ctrl-btn.pressed{
+            opacity:0.95;transform:scale(1.12)
+        }
+
+        #pauseBtn{
+            top:55px;right:8px;width:44px;height:44px;
+            background:rgba(255,255,255,0.2);border:2px solid rgba(255,255,255,0.4);
+            color:#fff;font-size:18px;position:absolute;z-index:55;
+            border-radius:50%;display:flex;align-items:center;justify-content:center;
+            pointer-events:auto;opacity:0.5
+        }
+        #pauseBtn:active{opacity:1}
+
+        /* Touch area hint */
+        .touch-hint{
+            position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
+            color:rgba(255,255,255,0.4);font-size:12px;text-align:center;
+            pointer-events:none;z-index:40
+        }
+
+        /* Aim joystick area */
+        #joystickArea{
+            position:absolute;bottom:10px;right:10px;
+            width:130px;height:130px;
+            background:rgba(255,255,255,0.06);
+            border:2px solid rgba(255,255,255,0.15);
+            border-radius:50%;pointer-events:auto;z-index:55;
+            display:flex;align-items:center;justify-content:center
+        }
+        #joystickKnob{
+            width:45px;height:45px;
+            background:rgba(255,150,0,0.4);
+            border:2px solid rgba(255,180,50,0.6);
+            border-radius:50%;position:absolute;
+            pointer-events:none;transition:none
+        }
+        #joystickLabel{
+            position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);
+            color:rgba(255,255,255,0.4);font-size:10px;pointer-events:none;
+            white-space:nowrap
+        }
+
+        /* Shoot button */
+        #shootBtn{
+            bottom:30px;left:20px;width:90px;height:90px;
+            background:rgba(255,60,30,0.35);
+            border:3px solid rgba(255,100,50,0.6);
+            color:#ff8866;font-size:12px
+        }
+        #shootBtn .shoot-icon{font-size:30px}
+        #shootBtn.pressed{
+            background:rgba(255,60,30,0.7) !important;
+            border-color:#ff4400 !important
+        }
+
+        /* Power button (hold to charge) */
+        #powerBtn{
+            bottom:140px;left:30px;width:70px;height:70px;
+            background:rgba(255,200,0,0.3);
+            border:3px solid rgba(255,200,0,0.5);
+            color:#ffcc44;font-size:10px
+        }
+        #powerBtn .pow-icon{font-size:24px}
+        #powerBtn.charging{
+            background:rgba(255,100,0,0.5) !important;
+            border-color:#ff6600 !important;
+            animation:chargeGlow 0.3s infinite alternate
+        }
+        @keyframes chargeGlow{
+            from{box-shadow:0 0 10px rgba(255,100,0,0.3)}
+            to{box-shadow:0 0 25px rgba(255,100,0,0.6)}
+        }
+
+        /* Power bar */
+        #powerBarWrap{
+            position:absolute;bottom:30px;left:125px;
+            width:12px;height:90px;
+            background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);
+            border-radius:6px;overflow:hidden;pointer-events:none;z-index:55
+        }
+        #powerBarFill{
+            position:absolute;bottom:0;left:0;width:100%;height:0%;
+            background:linear-gradient(0deg,#44ff44,#ffaa00,#ff4444);
+            border-radius:6px;transition:height 0.05s
+        }
+        #powerLabel{
+            position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);
+            color:rgba(255,255,255,0.4);font-size:9px;pointer-events:none;
+            white-space:nowrap
+        }
+
+        /* Angle display */
+        #angleDisplay{
+            position:absolute;top:55px;left:10px;
+            color:rgba(255,255,255,0.5);font-size:11px;
+            pointer-events:none;z-index:55
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- PAUSE BUTTON -->
+    <div id="pauseBtn" style="display:none" onclick="togglePause()">⏸</div>
+
+    <!-- MOBILE CONTROLS -->
+    <div id="mobileControls">
+        <!-- Shoot Button -->
+        <div id="shootBtn" class="ctrl-btn">
+            <span class="shoot-icon">🏹</span>
+            <span>SHOOT</span>
+        </div>
+
+        <!-- Power / Charge Button -->
+        <div id="powerBtn" class="ctrl-btn">
+            <span class="pow-icon">⚡</span>
+            <span>POWER</span>
+        </div>
+
+        <!-- Power Bar -->
+        <div id="powerBarWrap">
+            <div id="powerBarFill"></div>
+            <div id="powerLabel">ताकत</div>
+        </div>
+
+        <!-- Aim Joystick -->
+        <div id="joystickArea">
+            <div id="joystickKnob"></div>
+            <div id="joystickLabel">🎯 निशाना AIM</div>
+        </div>
+
+        <!-- Angle Display -->
+        <div id="angleDisplay">⬆ 45°</div>
+    </div>
+
+    <!-- START SCREEN -->
+    <div id="startScreen" class="screen">
+        <h1>🏹 तीर कमान</h1>
+        <h2>🐦 आसमान के पंछी मारो!</h2>
+
+        <div class="birds-row">
+            <div class="bird-chip"><div class="bi">🐦</div>+100</div>
+            <div class="bird-chip"><div class="bi">🦆</div>+150</div>
+            <div class="bird-chip"><div class="bi">🦅</div>+200</div>
+            <div class="bird-chip"><div class="bi">🦜</div>+250</div>
+            <div class="bird-chip"><div class="bi">🦇</div>+300</div>
+        </div>
+
+        <button class="btn" onclick="startGame()">🏹 खेलो START</button>
+
+        <div class="info-box">
+            <p style="color:#ffe066;font-size:13px;margin-bottom:8px">📱 Mobile Controls:</p>
+            <p><span>🕹️ Right Joystick</span> = निशाना लगाओ (Aim)</p>
+            <p><span>⚡ POWER Button</span> = दबाकर रखो (Hold to Charge)</p>
+            <p><span>🏹 SHOOT Button</span> = तीर चलाओ (Release Arrow)</p>
+            <p style="margin-top:8px;color:#ffe066;font-size:13px">🖥️ Desktop:</p>
+            <p><span>Mouse Drag</span> = खींचो और छोड़ो</p>
+            <p style="margin-top:6px;color:#ff8866">⏱ 60 सेकंड | 🔥 Combo = Extra Points!</p>
+        </div>
+    </div>
+
+    <!-- GAME OVER SCREEN -->
+    <div id="gameOverScreen" class="screen">
+        <h1>⏰ समय खत्म!</h1>
+        <div class="score-big">🏆 <span id="finalScore">0</span></div>
+        <div id="rankText" style="font-size:16px;color:#ff8866;margin-bottom:10px">🏅</div>
+
+        <div class="stats-grid">
+            <div class="stat-item"><div class="sl">🐦 पंछी मारे</div><div class="sv" id="finalHits">0</div></div>
+            <div class="stat-item"><div class="sl">🏹 तीर चलाए</div><div class="sv" id="finalShots">0</div></div>
+            <div class="stat-item"><div class="sl">🎯 Accuracy</div><div class="sv" id="finalAcc">0%</div></div>
+            <div class="stat-item"><div class="sl">🔥 Best Combo</div><div class="sv" id="finalCombo">0</div></div>
+        </div>
+
+        <button class="btn" onclick="startGame()">🔄 फिर से खेलो</button>
+        <button class="btn green" onclick="goHome()">🏠 Home</button>
+    </div>
+
+    <!-- PAUSE SCREEN -->
+    <div id="pauseScreen" class="screen">
+        <h1>⏸ रुका हुआ</h1>
+        <h2>PAUSED</h2>
+        <button class="btn blue" onclick="togglePause()">▶ जारी रखो RESUME</button>
+        <button class="btn red" onclick="quitGame()">🏠 छोड़ो QUIT</button>
+    </div>
+
+    <script>
+    // ==================== CANVAS ====================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas(){
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // ==================== GAME STATE ====================
+    let G = {
+        running:false, paused:false,
+        score:0, timeLeft:60,
+        arrowsShot:0, birdsHit:0,
+        combo:0, bestCombo:0, comboTimer:0,
+        wind:0, windTimer:0,
+        spawnTimer:0
+    };
+
+    // ==================== BOW & PLAYER ====================
+    let bow = {
+        x:0, y:0,
+        angle: -Math.PI/4,
+        power: 0,
+        maxPower: 100,
+        charging: false
+    };
+
+    // ==================== ARRAYS ====================
+    let arrows=[], birds=[], feathers=[], clouds=[];
+    let particles=[], scorePopups=[], fallingBirds=[];
+
+    // ==================== JOYSTICK STATE ====================
+    let joy = {
+        active:false,
+        centerX:0, centerY:0,
+        knobX:0, knobY:0,
+        dx:0, dy:0,
+        angle:0, dist:0
+    };
+
+    // ==================== MOUSE / DESKTOP DRAG ====================
+    let drag = {
+        active:false,
+        startX:0, startY:0,
+        curX:0, curY:0
+    };
+
+    let timerInterval = null;
+
+    // ==================== BIRD TYPES ====================
+    const BIRD_TYPES = [
+        { name:'sparrow', color:'#8B6914', size:18, speed:[2,4],   score:100, wingSpd:0.3,  yRange:[0.08,0.4],  freq:40, featherColors:['#8B6914','#A0855C','#C4A55A'] },
+        { name:'duck',    color:'#2E8B57', size:22, speed:[1.8,3.5],score:150, wingSpd:0.25, yRange:[0.15,0.5],  freq:30, featherColors:['#2E8B57','#3CB371','#228B22'] },
+        { name:'eagle',   color:'#5C4033', size:28, speed:[1.5,3],  score:200, wingSpd:0.15, yRange:[0.05,0.3],  freq:22, featherColors:['#5C4033','#8B7355','#A0522D'] },
+        { name:'parrot',  color:'#00AA00', size:16, speed:[3,5.5],  score:250, wingSpd:0.35, yRange:[0.08,0.35], freq:18, featherColors:['#00CC00','#FF3333','#FFD700','#0066FF'] },
+        { name:'bat',     color:'#444',    size:15, speed:[3.5,6],  score:300, wingSpd:0.4,  yRange:[0.05,0.45], freq:10, featherColors:['#333','#555','#222'], zigzag:true }
+    ];
+
+    // ==================== INIT ====================
+    function initGame(){
+        bow.x = canvas.width * 0.1;
+        bow.y = canvas.height * 0.72;
+        bow.angle = -Math.PI/4;
+        bow.power = 0;
+        bow.charging = false;
+
+        arrows=[]; birds=[]; feathers=[]; particles=[];
+        scorePopups=[]; fallingBirds=[];
+
+        G = {
+            running:true, paused:false,
+            score:0, timeLeft:60,
+            arrowsShot:0, birdsHit:0,
+            combo:0, bestCombo:0, comboTimer:0,
+            wind:0, windTimer:0, spawnTimer:0
+        };
+
+        generateClouds();
+        updatePowerBar(0);
+
+        if(timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(()=>{
+            if(G.running && !G.paused){
+                G.timeLeft--;
+                if(G.timeLeft<=0) gameOver();
+            }
+        },1000);
+    }
+
+    function generateClouds(){
+        clouds=[];
+        for(let i=0;i<8;i++){
+            clouds.push({
+                x:Math.random()*canvas.width,
+                y:Math.random()*canvas.height*0.35,
+                w:70+Math.random()*110,
+                h:25+Math.random()*35,
+                speed:0.15+Math.random()*0.35,
+                alpha:0.25+Math.random()*0.35
+            });
+        }
+    }
+
+    // ==================== START / STOP ====================
+    function startGame(){
+        document.getElementById('startScreen').style.display='none';
+        document.getElementById('gameOverScreen').style.display='none';
+        document.getElementById('pauseScreen').style.display='none';
+        document.getElementById('mobileControls').style.display='block';
+        document.getElementById('pauseBtn').style.display='flex';
+        initGame();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function goHome(){
+        document.getElementById('gameOverScreen').style.display='none';
+        document.getElementById('mobileControls').style.display='none';
+        document.getElementById('pauseBtn').style.display='none';
+        document.getElementById('startScreen').style.display='flex';
+    }
+
+    function quitGame(){
+        G.running=false; G.paused=false;
+        if(timerInterval) clearInterval(timerInterval);
+        document.getElementById('pauseScreen').style.display='none';
+        document.getElementById('mobileControls').style.display='none';
+        document.getElementById('pauseBtn').style.display='none';
+        document.getElementById('startScreen').style.display='flex';
+    }
+
+    function togglePause(){
+        if(!G.running) return;
+        G.paused = !G.paused;
+        document.getElementById('pauseScreen').style.display = G.paused?'flex':'none';
+        if(!G.paused) requestAnimationFrame(gameLoop);
+    }
+
+    function gameOver(){
+        G.running=false;
+        if(timerInterval) clearInterval(timerInterval);
+        document.getElementById('mobileControls').style.display='none';
+        document.getElementById('pauseBtn').style.display='none';
+
+        document.getElementById('finalScore').textContent=G.score;
+        document.getElementById('finalHits').textContent=G.birdsHit;
+        document.getElementById('finalShots').textContent=G.arrowsShot;
+        let acc = G.arrowsShot>0?Math.round((G.birdsHit/G.arrowsShot)*100):0;
+        document.getElementById('finalAcc').textContent=acc+'%';
+        document.getElementById('finalCombo').textContent=G.bestCombo;
+
+        let rank='';
+        if(G.score>=5000) rank='🏆 महान शिकारी! LEGENDARY!';
+        else if(G.score>=3000) rank='🥇 शानदार! EXCELLENT!';
+        else if(G.score>=2000) rank='🥈 बहुत अच्छा! GREAT!';
+        else if(G.score>=1000) rank='🥉 अच्छा! GOOD!';
+        else rank='💪 कोशिश जारी रखो!';
+        document.getElementById('rankText').textContent=rank;
+
+        setTimeout(()=>{
+            document.getElementById('gameOverScreen').style.display='flex';
+        },400);
+    }
+
+    // ==================== SHOOT ARROW ====================
+    function shootArrow(){
+        if(!G.running || G.paused) return;
+        if(bow.power < 5) return;
+
+        let pwr = bow.power / bow.maxPower;
+        let speed = 6 + pwr * 18;
+
+        arrows.push({
+            x: bow.x, y: bow.y,
+            vx: Math.cos(bow.angle)*speed,
+            vy: Math.sin(bow.angle)*speed,
+            angle: bow.angle,
+            life: 200,
+            stuck: false,
+            trail: []
+        });
+
+        G.arrowsShot++;
+
+        // Release particles
+        for(let i=0;i<8;i++){
+            let a = bow.angle + (Math.random()-0.5)*0.8;
+            particles.push({
+                x: bow.x+Math.cos(bow.angle)*25,
+                y: bow.y+Math.sin(bow.angle)*25,
+                vx: Math.cos(a)*(2+Math.random()*4),
+                vy: Math.sin(a)*(2+Math.random()*4),
+                life:12+Math.random()*10, maxLife:22,
+                size:2+Math.random()*3,
+                color: Math.random()>0.5?'#ffdd88':'#ffaa44'
+            });
+        }
+
+        // String vibration
+        for(let i=0;i<3;i++){
+            particles.push({
+                x: bow.x, y: bow.y,
+                vx:(Math.random()-0.5)*2, vy:(Math.random()-0.5)*2,
+                life:8, maxLife:8, size:1.5, color:'#fff'
+            });
+        }
+
+        bow.power = 0;
+        bow.charging = false;
+        updatePowerBar(0);
+        document.getElementById('powerBtn').classList.remove('charging');
+    }
+
+    // ==================== POWER BAR UI ====================
+    function updatePowerBar(pct){
+        document.getElementById('powerBarFill').style.height = pct+'%';
+    }
+
+    // ==================== TOUCH CONTROLS ====================
+
+    // ----- JOYSTICK (Aim) -----
+    const joystickArea = document.getElementById('joystickArea');
+    const joystickKnob = document.getElementById('joystickKnob');
+    const JRAD = 50; // joystick radius
+
+    joystickArea.addEventListener('touchstart',(e)=>{
+        e.preventDefault(); e.stopPropagation();
+        let rect = joystickArea.getBoundingClientRect();
+        joy.centerX = rect.left + rect.width/2;
+        joy.centerY = rect.top + rect.height/2;
+        joy.active = true;
+        handleJoy(e.touches[0].clientX, e.touches[0].clientY);
+    },{passive:false});
+
+    joystickArea.addEventListener('touchmove',(e)=>{
+        e.preventDefault(); e.stopPropagation();
+        if(joy.active) handleJoy(e.touches[0].clientX, e.touches[0].clientY);
+    },{passive:false});
+
+    joystickArea.addEventListener('touchend',(e)=>{
+        e.preventDefault(); e.stopPropagation();
+        joy.active=false; joy.dx=0; joy.dy=0;
+        joystickKnob.style.transform='translate(0px,0px)';
+    },{passive:false});
+
+    function handleJoy(tx,ty){
+        let dx = tx - joy.centerX;
+        let dy = ty - joy.centerY;
+        let dist = Math.hypot(dx,dy);
+        if(dist>JRAD){ dx=dx/dist*JRAD; dy=dy/dist*JRAD; dist=JRAD; }
+        joy.dx = dx/JRAD;
+        joy.dy = dy/JRAD;
+        joy.dist = dist/JRAD;
+        joy.knobX = dx;
+        joy.knobY = dy;
+        joystickKnob.style.transform = `translate(${dx}px,${dy}px)`;
+
+        // Map joystick to bow angle
+        // Up = shoot up, down-right = shoot forward
+        let jAngle = Math.atan2(dy, dx);
+        bow.angle = jAngle;
+    }
+
+    // ----- POWER BUTTON (Hold to charge) -----
+    const powerBtn = document.getElementById('powerBtn');
+    let powerInterval = null;
+
+    powerBtn.addEventListener('touchstart',(e)=>{
+        e.preventDefault(); e.stopPropagation();
+        if(!G.running || G.paused) return;
+        bow.charging = true;
+        powerBtn.classList.add('charging');
+        powerInterval = setInterval(()=>{
+            if(bow.charging && bow.power < bow.maxPower){
+                bow.power = Math.min(bow.maxPower, bow.power + 2);
+                updatePowerBar(bow.power);
+            }
+        },30);
+    },{passive:false});
+
+    powerBtn.addEventListener('touchend',(e)=>{
+        e.preventDefault(); e.stopPropagation();
+        bow.charging = false;
+        powerBtn.classList.remove('charging');
+        if(powerInterval){clearInterval(powerInterval); powerInterval=null;}
+    },{passive:false});
+
+    powerBtn.addEventListener('touchcancel',(e)=>{
+        bow.charging = false;
+        powerBtn.classList.remove('charging');
+        if(powerInterval){clearInterval(powerInterval); powerInterval=null;}
+    },{passive:false});
+
+    // ----- SHOOT BUTTON -----
+    const shootBtn = document.getElementById('shootBtn');
+
+    shootBtn.addEventListener('touchstart',(e)=>{
+        e.preventDefault(); e.stopPropagation();
+        shootBtn.classList.add('pressed');
+        shootArrow();
+    },{passive:false});
+
+    shootBtn.addEventListener('touchend',(e)=>{
+        e.preventDefault(); e.stopPropagation();
+        shootBtn.classList.remove('pressed');
+    },{passive:false});
+
+    // ----- DESKTOP: Mouse drag to aim & shoot -----
+    canvas.addEventListener('mousedown',(e)=>{
+        if(!G.running || G.paused) return;
+        drag.active=true;
+        drag.startX=e.clientX; drag.startY=e.clientY;
+        drag.curX=e.clientX; drag.curY=e.clientY;
+    });
+    canvas.addEventListener('mousemove',(e)=>{
+        if(!G.running || !drag.active) return;
+        drag.curX=e.clientX; drag.curY=e.clientY;
+        let dx = drag.startX - drag.curX;
+        let dy = drag.startY - drag.curY;
+        let dist = Math.hypot(dx,dy);
+        bow.power = Math.min(bow.maxPower, dist * 0.8);
+        bow.angle = Math.atan2(dy,dx);
+        updatePowerBar(bow.power);
+    });
+    canvas.addEventListener('mouseup',(e)=>{
+        if(!drag.active) return;
+        drag.active=false;
+        if(bow.power>5) shootArrow();
+    });
+    canvas.addEventListener('contextmenu',(e)=>e.preventDefault());
+
+    // Block default touch on body
+    document.body.addEventListener('touchstart',(e)=>{
+        if(e.target===canvas) e.preventDefault();
+    },{passive:false});
+    document.body.addEventListener('touchmove',(e)=>e.preventDefault(),{passive:false});
+
+    // Keyboard (desktop extra)
+    document.addEventListener('keydown',(e)=>{
+        if(e.key==='Escape') togglePause();
+    });
+
+    // ==================== SPAWN BIRDS ====================
+    function spawnBird(){
+        let available = BIRD_TYPES.filter(b=> Math.random()*100 < b.freq + (60-G.timeLeft)*0.5);
+        if(!available.length) available=[BIRD_TYPES[0]];
+        let t = available[Math.floor(Math.random()*available.length)];
+
+        let fromRight = Math.random()>0.35;
+        let yMin = canvas.height*t.yRange[0], yMax = canvas.height*t.yRange[1];
+        let y = yMin + Math.random()*(yMax-yMin);
+        let spd = t.speed[0]+Math.random()*(t.speed[1]-t.speed[0]);
+        let waveAmp=0, waveFreq=0;
+        if(Math.random()<0.35){ waveAmp=15+Math.random()*30; waveFreq=0.015+Math.random()*0.025; }
+
+        birds.push({
+            x: fromRight? canvas.width+t.size : -t.size,
+            y, baseY:y,
+            vx: fromRight? -spd : spd,
+            size:t.size, color:t.color, score:t.score,
+            name:t.name, featherColors:t.featherColors,
+            wingPhase: Math.random()*Math.PI*2,
+            wingSpd: t.wingSpd,
+            waveAmp, waveFreq,
+            waveOff: Math.random()*Math.PI*2,
+            zigzag: t.zigzag||false, zigTimer:0,
+            hitFlash:0, time:0
+        });
+    }
+
+    function spawnFlock(){
+        let t = BIRD_TYPES[Math.floor(Math.random()*3)];
+        let count = 3+Math.floor(Math.random()*4);
+        let fromRight = Math.random()>0.5;
+        let baseY = canvas.height*(0.1+Math.random()*0.25);
+        let spd = t.speed[0]+Math.random()*(t.speed[1]-t.speed[0]);
+        for(let i=0;i<count;i++){
+            let y = baseY + Math.sin(i)*22;
+            birds.push({
+                x: fromRight? canvas.width+t.size+i*30 : -t.size-i*30,
+                y, baseY:y,
+                vx: fromRight? -spd : spd,
+                size:t.size, color:t.color, score:t.score,
+                name:t.name, featherColors:t.featherColors,
+                wingPhase:i*0.5, wingSpd:t.wingSpd,
+                waveAmp:12, waveFreq:0.018, waveOff:i*0.3,
+                zigzag:false, zigTimer:0,
+                hitFlash:0, time:0
+            });
+        }
+    }
+
+    // ==================== HIT BIRD ====================
+    function hitBird(bird, arrow, idx){
+        G.birdsHit++;
+        G.combo++;
+        G.comboTimer = 120;
+        if(G.combo>G.bestCombo) G.bestCombo=G.combo;
+
+        let bonus = G.combo>1? G.combo*25 : 0;
+        let total = bird.score + bonus;
+        G.score += total;
+
+        scorePopups.push({
+            x:bird.x, y:bird.y-15,
+            text:'+'+total,
+            sub: G.combo>1? '🔥'+G.combo+'x COMBO!':'',
+            life:55, vy:-1.5,
+            color: G.combo>3?'#ff4444': G.combo>1?'#ffaa00':'#ffffff',
+            size: Math.min(28, 15+G.combo*2)
+        });
+
+        // Feathers
+        for(let i=0;i<14;i++){
+            let a = Math.random()*Math.PI*2;
+            let sp = 1+Math.random()*4;
+            feathers.push({
+                x:bird.x, y:bird.y,
+                vx:Math.cos(a)*sp+arrow.vx*0.15,
+                vy:Math.sin(a)*sp+arrow.vy*0.15-1,
+                rot:Math.random()*Math.PI*2,
+                rotSpd:(Math.random()-0.5)*0.2,
+                size:4+Math.random()*9,
+                life:70+Math.random()*40, maxLife:110,
+                color:bird.featherColors[Math.floor(Math.random()*bird.featherColors.length)],
+                grav:0.025+Math.random()*0.03,
+                drift:(Math.random()-0.5)*0.25
+            });
+        }
+
+        // Falling bird
+        fallingBirds.push({
+            x:bird.x, y:bird.y,
+            vx:arrow.vx*0.25, vy:-2+arrow.vy*0.15,
+            rot:0, rotSpd:(Math.random()-0.5)*0.15,
+            size:bird.size, color:bird.color,
+            grav:0.14, life:100
+        });
+
+        // Hit particles
+        for(let i=0;i<10;i++){
+            let a=Math.random()*Math.PI*2;
+            particles.push({
+                x:bird.x,y:bird.y,
+                vx:Math.cos(a)*(2+Math.random()*3),
+                vy:Math.sin(a)*(2+Math.random()*3),
+                life:18+Math.random()*12, maxLife:30,
+                size:2+Math.random()*3, color:'#ff4444'
+            });
+        }
+
+        birds.splice(idx,1);
+    }
+
+    // ==================== UPDATE ====================
+    function update(){
+        if(!G.running || G.paused) return;
+
+        // Wind
+        G.windTimer++;
+        if(G.windTimer>180){ G.wind=(Math.random()-0.5)*0.12; G.windTimer=0; }
+
+        // Combo
+        if(G.comboTimer>0){ G.comboTimer--; if(G.comboTimer<=0) G.combo=0; }
+
+        // Auto-charge display
+        if(bow.charging){
+            updatePowerBar(bow.power);
+        }
+
+        // Joystick -> angle update
+        if(joy.active){
+            // Angle display
+            let deg = Math.round(-bow.angle * 180/Math.PI);
+            if(deg<0) deg+=360;
+            document.getElementById('angleDisplay').textContent = '⬆ '+deg+'°';
+        }
+
+        // Spawn birds
+        G.spawnTimer++;
+        let rate = Math.max(18, 55 - (60-G.timeLeft)*0.5);
+        if(G.spawnTimer>=rate){
+            if(Math.random()<0.12) spawnFlock();
+            else spawnBird();
+            G.spawnTimer=0;
+        }
+
+        // Clouds
+        clouds.forEach(c=>{ c.x+=c.speed; if(c.x>canvas.width+c.w) c.x=-c.w; });
+
+        // Arrows
+        arrows = arrows.filter(a=>{
+            if(a.stuck){ a.life--; return a.life>0; }
+
+            a.trail.push({x:a.x,y:a.y,life:12});
+            if(a.trail.length>10) a.trail.shift();
+
+            a.vy += 0.11;
+            a.vx += G.wind;
+            a.x += a.vx; a.y += a.vy;
+            a.angle = Math.atan2(a.vy, a.vx);
+            a.life--;
+
+            // Hit birds (mobile: slightly bigger hitbox)
+            let hitPad = 8;
+            for(let i=birds.length-1;i>=0;i--){
+                let b=birds[i];
+                if(Math.hypot(a.x-b.x, a.y-b.y) < b.size+hitPad){
+                    hitBird(b,a,i);
+                    return false;
+                }
+            }
+
+            // Ground
+            if(a.y > canvas.height-30){
+                a.stuck=true; a.vy=0; a.vx=0; a.life=50;
+                for(let i=0;i<4;i++){
+                    particles.push({
+                        x:a.x,y:a.y, vx:(Math.random()-0.5)*3, vy:-Math.random()*2,
+                        life:10+Math.random()*8, maxLife:18,
+                        size:2+Math.random()*2, color:'#8B7355'
+                    });
+                }
+            }
+
+            if(a.x<-60||a.x>canvas.width+60||a.y<-120) return false;
+            return a.life>0;
+        });
+
+        // Birds
+        birds = birds.filter(b=>{
+            b.time++; b.wingPhase+=b.wingSpd;
+            b.x += b.vx;
+            if(b.waveAmp>0) b.y = b.baseY + Math.sin(b.time*b.waveFreq+b.waveOff)*b.waveAmp;
+            if(b.zigzag){
+                b.zigTimer++;
+                if(b.zigTimer>25+Math.random()*18){
+                    b.baseY += (Math.random()-0.5)*55;
+                    b.baseY = Math.max(25, Math.min(canvas.height*0.5, b.baseY));
+                    b.zigTimer=0;
+                }
+                b.y += (b.baseY-b.y)*0.05;
+            }
+            if(b.hitFlash>0) b.hitFlash--;
+            if((b.vx<0 && b.x<-b.size*2)||(b.vx>0 && b.x>canvas.width+b.size*2)) return false;
+            return true;
+        });
+
+        // Feathers
+        feathers = feathers.filter(f=>{
+            f.x+=f.vx+f.drift; f.y+=f.vy; f.vy+=f.grav;
+            f.vx*=0.99; f.rot+=f.rotSpd; f.drift+=(Math.random()-0.5)*0.04;
+            f.life--; return f.life>0;
+        });
+
+        // Falling birds
+        fallingBirds = fallingBirds.filter(fb=>{
+            fb.x+=fb.vx; fb.y+=fb.vy; fb.vy+=fb.grav; fb.rot+=fb.rotSpd; fb.life--;
+            return fb.life>0 && fb.y<canvas.height+50;
+        });
+
+        // Particles
+        particles = particles.filter(p=>{
+            p.x+=p.vx; p.y+=p.vy; p.vx*=0.95; p.vy*=0.95; p.life--; return p.life>0;
+        });
+
+        // Score popups
+        scorePopups = scorePopups.filter(s=>{ s.y+=s.vy; s.life--; return s.life>0; });
+
+        // Trail decay
+        arrows.forEach(a=>{ a.trail=a.trail.filter(t=>{ t.life--; return t.life>0; }); });
+    }
+
+    // ==================== DRAW ====================
+    function draw(){
+        // SKY
+        let skyT, skyM, skyB;
+        if(G.timeLeft>40){ skyT='#1a8fc4';skyM='#4db8e8';skyB='#87CEEB'; }
+        else if(G.timeLeft>20){ skyT='#2a6fa4';skyM='#e8a040';skyB='#f0c878'; }
+        else { skyT='#1a2a5c';skyM='#cc5533';skyB='#ff8855'; }
+
+        let sg=ctx.createLinearGradient(0,0,0,canvas.height);
+        sg.addColorStop(0,skyT);sg.addColorStop(0.5,skyM);sg.addColorStop(0.85,skyB);sg.addColorStop(1,'#3a7a3a');
+        ctx.fillStyle=sg; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+        // SUN
+        if(G.timeLeft>20){
+            let sx=canvas.width*0.82, sy=canvas.height*0.1;
+            let sunG=ctx.createRadialGradient(sx,sy,5,sx,sy,55);
+            sunG.addColorStop(0,'rgba(255,255,200,1)');
+            sunG.addColorStop(0.3,'rgba(255,220,100,0.5)');
+            sunG.addColorStop(1,'rgba(255,200,50,0)');
+            ctx.fillStyle=sunG; ctx.beginPath(); ctx.arc(sx,sy,55,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle='#fff8cc'; ctx.beginPath(); ctx.arc(sx,sy,18,0,Math.PI*2); ctx.fill();
+        }
+
+        // CLOUDS
+        clouds.forEach(c=>{
+            ctx.fillStyle=`rgba(255,255,255,${c.alpha})`;
+            ctx.beginPath(); ctx.ellipse(c.x,c.y,c.w/2,c.h/2,0,0,Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(c.x-c.w*0.22,c.y+4,c.w*0.28,c.h*0.38,0,0,Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(c.x+c.w*0.22,c.y+3,c.w*0.32,c.h*0.4,0,0,Math.PI*2); ctx.fill();
+        });
+
+        // MOUNTAINS
+        ctx.fillStyle='#2a6a2a';
+        ctx.beginPath(); ctx.moveTo(0,canvas.height);
+        for(let x=0;x<=canvas.width;x+=3){
+            let h=Math.sin(x*0.008)*35+Math.sin(x*0.015)*22+Math.sin(x*0.003)*55;
+            ctx.lineTo(x, canvas.height-28-Math.max(0,h));
+        }
+        ctx.lineTo(canvas.width,canvas.height); ctx.fill();
+
+        // GROUND
+        let gg=ctx.createLinearGradient(0,canvas.height-32,0,canvas.height);
+        gg.addColorStop(0,'#4a9a4a');gg.addColorStop(0.3,'#3a7a3a');gg.addColorStop(1,'#2a5a2a');
+        ctx.fillStyle=gg; ctx.fillRect(0,canvas.height-32,canvas.width,35);
+
+        // Grass
+        ctx.strokeStyle='#5aaa5a'; ctx.lineWidth=1.5;
+        for(let x=0;x<canvas.width;x+=10){
+            let h=4+Math.sin(x*0.1+Date.now()*0.002)*3;
+            ctx.beginPath(); ctx.moveTo(x,canvas.height-30);
+            ctx.quadraticCurveTo(x+2,canvas.height-30-h,x+5,canvas.height-30); ctx.stroke();
+        }
+
+        // TREES
+        drawTree(canvas.width*0.04, canvas.height-32, 45);
+        drawTree(canvas.width*0.93, canvas.height-32, 55);
+        drawTree(canvas.width*0.72, canvas.height-32, 40);
+
+        // ARROWS
+        arrows.forEach(a=>{
+            // Trail
+            if(a.trail.length>1 && !a.stuck){
+                ctx.strokeStyle='rgba(200,170,100,0.25)'; ctx.lineWidth=1.5;
+                ctx.beginPath(); ctx.moveTo(a.trail[0].x,a.trail[0].y);
+                a.trail.forEach(t=>ctx.lineTo(t.x,t.y));
+                ctx.lineTo(a.x,a.y); ctx.stroke();
+            }
+            ctx.save(); ctx.translate(a.x,a.y); ctx.rotate(a.angle);
+            // Shaft
+            ctx.strokeStyle='#8B6914'; ctx.lineWidth=2.5;
+            ctx.beginPath(); ctx.moveTo(-25,0); ctx.lineTo(12,0); ctx.stroke();
+            // Head
+            ctx.fillStyle='#999'; ctx.beginPath();
+            ctx.moveTo(15,0); ctx.lineTo(8,-4); ctx.lineTo(8,4); ctx.closePath(); ctx.fill();
+            // Fletching
+            ctx.fillStyle='#cc3333';
+            ctx.beginPath(); ctx.moveTo(-25,0); ctx.lineTo(-20,-5); ctx.lineTo(-18,0); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-25,0); ctx.lineTo(-20,5); ctx.lineTo(-18,0); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        });
+
+        // BIRDS
+        birds.forEach(b=>{
+            ctx.save(); ctx.translate(b.x,b.y);
+            let dir = b.vx>0?1:-1; ctx.scale(dir,1);
+            let wY = Math.sin(b.wingPhase)*0.7;
+
+            // Body
+            ctx.fillStyle = b.hitFlash>0?'#fff':b.color;
+            ctx.beginPath(); ctx.ellipse(0,0,b.size*0.6,b.size*0.35,0,0,Math.PI*2); ctx.fill();
+            // Head
+            ctx.beginPath(); ctx.arc(b.size*0.45,-b.size*0.1,b.size*0.25,0,Math.PI*2); ctx.fill();
+            // Eye
+            ctx.fillStyle='#fff'; ctx.beginPath();
+            ctx.arc(b.size*0.52,-b.size*0.15,b.size*0.08,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle='#000'; ctx.beginPath();
+            ctx.arc(b.size*0.55,-b.size*0.15,b.size*0.04,0,Math.PI*2); ctx.fill();
+            // Beak
+            ctx.fillStyle='#ff8800'; ctx.beginPath();
+            ctx.moveTo(b.size*0.65,-b.size*0.05);
+            ctx.lineTo(b.size*0.85,-b.size*0.02);
+            ctx.lineTo(b.size*0.65,b.size*0.05); ctx.closePath(); ctx.fill();
+            // Wings
+            let wc = b.hitFlash>0?'#ddd':b.color;
+            ctx.fillStyle=wc; ctx.globalAlpha=0.85;
+            ctx.beginPath(); ctx.moveTo(-b.size*0.2,-b.size*0.15);
+            ctx.quadraticCurveTo(-b.size*0.1,-b.size*(0.7+wY*0.5), b.size*0.3,-b.size*(0.5+wY*0.4));
+            ctx.quadraticCurveTo(b.size*0.1,-b.size*0.1,-b.size*0.2,-b.size*0.15); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-b.size*0.2,b.size*0.1);
+            ctx.quadraticCurveTo(-b.size*0.1,b.size*(0.5-wY*0.3), b.size*0.2,b.size*(0.3-wY*0.2));
+            ctx.quadraticCurveTo(b.size*0.05,b.size*0.1,-b.size*0.2,b.size*0.1); ctx.fill();
+            ctx.globalAlpha=1;
+            // Tail
+            ctx.fillStyle=wc; ctx.beginPath();
+            ctx.moveTo(-b.size*0.5,0);
+            ctx.lineTo(-b.size*0.85,-b.size*0.15);
+            ctx.lineTo(-b.size*0.85,b.size*0.15); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        });
+
+        // FEATHERS
+        feathers.forEach(f=>{
+            let a=f.life/f.maxLife;
+            ctx.save(); ctx.globalAlpha=a;
+            ctx.translate(f.x,f.y); ctx.rotate(f.rot);
+            ctx.fillStyle=f.color;
+            ctx.beginPath(); ctx.ellipse(0,0,f.size*0.3,f.size,0,0,Math.PI*2); ctx.fill();
+            ctx.strokeStyle='rgba(0,0,0,0.2)'; ctx.lineWidth=0.5;
+            ctx.beginPath(); ctx.moveTo(0,-f.size); ctx.lineTo(0,f.size); ctx.stroke();
+            ctx.restore();
+        });
+
+        // FALLING BIRDS
+        fallingBirds.forEach(fb=>{
+            ctx.save(); ctx.translate(fb.x,fb.y); ctx.rotate(fb.rot);
+            ctx.globalAlpha=Math.max(0,fb.life/100);
+            // Dead bird body
+            ctx.fillStyle=fb.color;
+            ctx.beginPath(); ctx.ellipse(0,0,fb.size*0.6,fb.size*0.35,0,0,Math.PI*2); ctx.fill();
+            // X eyes
+            ctx.strokeStyle='#ff0000'; ctx.lineWidth=2;
+            ctx.beginPath(); ctx.moveTo(-4,-6); ctx.lineTo(0,-2); ctx.moveTo(0,-6); ctx.lineTo(-4,-2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(4,-6); ctx.lineTo(8,-2); ctx.moveTo(8,-6); ctx.lineTo(4,-2); ctx.stroke();
+            ctx.restore();
+        });
+
+        // PARTICLES
+        particles.forEach(p=>{
+            let a=p.life/p.maxLife;
+            ctx.fillStyle=p.color; ctx.globalAlpha=a;
+            ctx.beginPath(); ctx.arc(p.x,p.y,p.size*a,0,Math.PI*2); ctx.fill();
+        });
+        ctx.globalAlpha=1;
+
+        // SCORE POPUPS
+        scorePopups.forEach(s=>{
+            let a=s.life/55;
+            ctx.save(); ctx.globalAlpha=a;
+            ctx.font=`bold ${s.size}px Arial`; ctx.textAlign='center';
+            ctx.fillStyle=s.color;
+            ctx.shadowColor='rgba(0,0,0,0.5)'; ctx.shadowBlur=4;
+            ctx.fillText(s.text,s.x,s.y);
+            if(s.sub){
+                ctx.font=`bold ${s.size*0.55}px Arial`;
+                ctx.fillStyle='#ff6644';
+                ctx.fillText(s.sub,s.x,s.y+s.size*0.7);
+            }
+            ctx.restore();
+        });
+
+        // ===== DRAW BOW & ARCHER =====
+        drawBowAndArcher();
+
+        // ===== AIM LINE (trajectory preview) =====
+        if((bow.power>5) || drag.active){
+            drawAimLine();
+        }
+
+        // ===== HUD =====
+        drawHUD();
+    }
+
+    function drawTree(x,gY,h){
+        ctx.fillStyle='#4a3520'; ctx.fillRect(x-4,gY-h*0.4,8,h*0.4);
+        ctx.fillStyle='#2a6a2a'; ctx.beginPath();
+        ctx.moveTo(x,gY-h); ctx.lineTo(x-h*0.35,gY-h*0.3);
+        ctx.lineTo(x+h*0.35,gY-h*0.3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle='#338833'; ctx.beginPath();
+        ctx.moveTo(x,gY-h*0.75); ctx.lineTo(x-h*0.3,gY-h*0.12);
+        ctx.lineTo(x+h*0.3,gY-h*0.12); ctx.closePath(); ctx.fill();
+    }
+
+    function drawBowAndArcher(){
+        ctx.save(); ctx.translate(bow.x, bow.y);
+
+        // Power glow
+        if(bow.power>5){
+            let pwr=bow.power/bow.maxPower;
+            let r=18+pwr*22;
+            let glo=ctx.createRadialGradient(0,0,4,0,0,r);
+            let hue=(1-pwr)*120;
+            glo.addColorStop(0,`hsla(${hue},100%,50%,${0.25*pwr})`);
+            glo.addColorStop(1,'rgba(0,0,0,0)');
+            ctx.fillStyle=glo; ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+        }
+
+        let drawBack = bow.power*0.35;
+        ctx.rotate(bow.angle);
+
+        // Bow limbs
+        ctx.strokeStyle='#6B3A2A'; ctx.lineWidth=5; ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(16,-18,7,-40); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(16,18,7,40); ctx.stroke();
+        // Inner limb color
+        ctx.strokeStyle='#8B5E3C'; ctx.lineWidth=3;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(14,-16,6,-36); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(14,16,6,36); ctx.stroke();
+        // Grip
+        ctx.fillStyle='#4a2a1a'; ctx.beginPath(); ctx.ellipse(2,0,5,7,0,0,Math.PI*2); ctx.fill();
+        // String
+        ctx.strokeStyle='#ddd'; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.moveTo(7,-40); ctx.lineTo(-drawBack,0); ctx.lineTo(7,40); ctx.stroke();
+
+        // Arrow on bow when charging
+        if(bow.power>5){
+            ctx.strokeStyle='#8B6914'; ctx.lineWidth=2;
+            ctx.beginPath(); ctx.moveTo(-drawBack,0); ctx.lineTo(-drawBack+28,0); ctx.stroke();
+            ctx.fillStyle='#aaa'; ctx.beginPath();
+            ctx.moveTo(-drawBack+31,0); ctx.lineTo(-drawBack+25,-3); ctx.lineTo(-drawBack+25,3);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle='#cc3333';
+            ctx.beginPath(); ctx.moveTo(-drawBack,0); ctx.lineTo(-drawBack+5,-4); ctx.lineTo(-drawBack+6,0); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-drawBack,0); ctx.lineTo(-drawBack+5,4); ctx.lineTo(-drawBack+6,0); ctx.closePath(); ctx.fill();
+        }
+
+        ctx.restore();
+
+        // Archer body
+        ctx.save(); ctx.translate(bow.x, bow.y);
+        // Body
+        ctx.fillStyle='#2a5a2a';
+        ctx.beginPath(); ctx.ellipse(-10,10,9,16,0.1,0,Math.PI*2); ctx.fill();
+        // Head
+        ctx.fillStyle='#daa06d';
+        ctx.beginPath(); ctx.arc(-8,-13,9,0,Math.PI*2); ctx.fill();
+        // Hair
+        ctx.fillStyle='#3a3a2a';
+        ctx.beginPath(); ctx.arc(-8,-16,9,Math.PI,Math.PI*2); ctx.fill();
+        // Eye
+        ctx.fillStyle='#000';
+        let eX=-5+Math.cos(bow.angle)*2, eY=-14+Math.sin(bow.angle)*1;
+        ctx.beginPath(); ctx.arc(eX,eY,1.5,0,Math.PI*2); ctx.fill();
+        // Pulling arm
+        ctx.strokeStyle='#daa06d'; ctx.lineWidth=3.5; ctx.lineCap='round';
+        let aLen = 10+(bow.power>0?bow.power*0.05:0);
+        ctx.beginPath(); ctx.moveTo(-4,0);
+        ctx.lineTo(-4-Math.cos(bow.angle)*aLen, -Math.sin(bow.angle)*aLen); ctx.stroke();
+        // Quiver
+        ctx.fillStyle='#5a3a1a'; ctx.fillRect(-22,-3,5,22);
+        for(let i=0;i<3;i++){
+            ctx.fillStyle='#888'; ctx.beginPath();
+            ctx.moveTo(-21+i*2,-6); ctx.lineTo(-22+i*2,-3); ctx.lineTo(-20+i*2,-3); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawAimLine(){
+        let pwr = bow.power/bow.maxPower;
+        let speed = 6+pwr*18;
+        let vx=Math.cos(bow.angle)*speed;
+        let vy=Math.sin(bow.angle)*speed;
+        let px=bow.x, py=bow.y;
+
+        for(let i=0;i<30;i++){
+            px+=vx; py+=vy;
+            vy+=0.11; vx+=G.wind;
+            if(py>canvas.height-30||px<0||px>canvas.width) break;
+            let alpha=(1-i/30)*0.45;
+            let dotS=2.5+(1-i/30)*2;
+            ctx.fillStyle=`rgba(255,255,100,${alpha})`;
+            ctx.beginPath(); ctx.arc(px,py,dotS,0,Math.PI*2); ctx.fill();
+        }
+    }
+
+    function drawHUD(){
+        let fs=Math.min(16,canvas.width*0.038);
+
+        // Top bar
+        ctx.fillStyle='rgba(0,0,0,0.5)';
+        ctx.fillRect(0,0,canvas.width,48);
+
+        // Score
+        ctx.font=`bold ${fs+2}px Arial`; ctx.textAlign='left';
+        ctx.fillStyle='#ffe066';
+        ctx.shadowColor='rgba(0,0,0,0.4)'; ctx.shadowBlur=2;
+        ctx.fillText(`🏆 ${G.score}`,10,30);
+        ctx.shadowBlur=0;
+
+        // Timer
+        ctx.textAlign='center';
+        let tc = G.timeLeft<=10?'#ff4444':G.timeLeft<=20?'#ffaa00':'#fff';
+        ctx.fillStyle=tc;
+        ctx.font=`bold ${fs+4}px Arial`;
+        if(G.timeLeft<=10){
+            let sc=1+Math.sin(Date.now()*0.012)*0.05;
+            ctx.save(); ctx.translate(canvas.width/2,30);
+            ctx.scale(sc,sc); ctx.fillText(`⏱ ${G.timeLeft}s`,0,0);
+            ctx.restore();
+        } else {
+            ctx.fillText(`⏱ ${G.timeLeft}s`,canvas.width/2,30);
+        }
+
+        // Birds / Arrows
+        ctx.textAlign='right'; ctx.font=`bold ${fs}px Arial`;
+        ctx.fillStyle='#aaddff';
+        ctx.fillText(`🐦${G.birdsHit} 🏹${G.arrowsShot}`,canvas.width-50,30);
+
+        // Combo
+        if(G.combo>1){
+            ctx.textAlign='center';
+            let cs=Math.min(28,16+G.combo*2);
+            ctx.font=`bold ${cs}px Arial`; ctx.fillStyle='#ff6644';
+            ctx.shadowColor='#ff0000'; ctx.shadowBlur=8;
+            let cy=80+Math.sin(Date.now()*0.008)*3;
+            ctx.fillText(`🔥 ${G.combo}x COMBO!`, canvas.width/2, cy);
+            ctx.shadowBlur=0;
+        }
+
+        // Wind
+        if(Math.abs(G.wind)>0.02){
+            ctx.textAlign='center'; ctx.font=`${fs-2}px Arial`;
+            let wd=G.wind>0?'→':'←';
+            let ws=Math.abs(G.wind)>0.08?'तेज़ हवा':'हल्की हवा';
+            ctx.fillStyle='rgba(255,255,255,0.5)';
+            ctx.fillText(`💨 ${wd} ${ws}`,canvas.width/2,58);
+        }
+
+        // Power text near bow
+        if(bow.power>5){
+            let pwr=Math.round(bow.power);
+            ctx.font='bold 13px Arial'; ctx.textAlign='center';
+            ctx.fillStyle=pwr>70?'#ff4444':pwr>40?'#ffaa00':'#44ff44';
+            ctx.fillText(`⚡${pwr}%`, bow.x, bow.y+50);
+        }
+
+        // First-time hint
+        if(G.timeLeft>55 && G.arrowsShot===0){
+            ctx.textAlign='center';
+            ctx.font=`${Math.min(14,canvas.width*0.032)}px Arial`;
+            ctx.fillStyle='rgba(255,255,255,0.65)';
+            ctx.fillText('👉 Joystick से निशाना लगाओ', canvas.width/2, canvas.height*0.45);
+            ctx.fillText('⚡ POWER दबाओ → 🏹 SHOOT दबाओ!', canvas.width/2, canvas.height*0.45+22);
+
+            // Animated arrows pointing to controls
+            let t=Date.now()*0.004;
+            ctx.font='22px Arial';
+            // Point to joystick
+            ctx.fillText('👉',canvas.width-160+Math.sin(t)*8, canvas.height-70);
+            // Point to power
+            ctx.fillText('👈',115+Math.sin(t+1)*8, canvas.height-155);
+            // Point to shoot
+            ctx.fillText('👈',135+Math.sin(t+2)*8, canvas.height-55);
+        }
+    }
+
+    // ==================== GAME LOOP ====================
+    function gameLoop(){
+        if(!G.running) return;
+        if(!G.paused){
+            update();
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            draw();
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    // ==================== START SCREEN ANIMATION ====================
+    let demoBirds=[];
+    function animStart(){
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        let sg=ctx.createLinearGradient(0,0,0,canvas.height);
+        sg.addColorStop(0,'#1a8fc4');sg.addColorStop(0.6,'#4db8e8');
+        sg.addColorStop(0.85,'#87CEEB');sg.addColorStop(1,'#3a7a3a');
+        ctx.fillStyle=sg; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+        if(Math.random()<0.03){
+            demoBirds.push({ x:-25, y:40+Math.random()*canvas.height*0.3,
+                speed:1+Math.random()*2, wing:Math.random()*Math.PI*2, size:12+Math.random()*10 });
+        }
+        demoBirds=demoBirds.filter(b=>{
+            b.x+=b.speed; b.wing+=0.2;
+            let w=Math.sin(b.wing)*8;
+            ctx.fillStyle='#444'; ctx.beginPath();
+            ctx.moveTo(b.x,b.y);
+            ctx.quadraticCurveTo(b.x-6,b.y-w-4, b.x-15,b.y-w);
+            ctx.quadraticCurveTo(b.x-6,b.y-2, b.x,b.y); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(b.x,b.y);
+            ctx.quadraticCurveTo(b.x-6,b.y+w+4, b.x-15,b.y+w);
+            ctx.quadraticCurveTo(b.x-6,b.y+2, b.x,b.y); ctx.fill();
+            return b.x<canvas.width+25;
+        });
+
+        if(!G.running) requestAnimationFrame(animStart);
+    }
+    animStart();
+    </script>
+</body>
+</html>
